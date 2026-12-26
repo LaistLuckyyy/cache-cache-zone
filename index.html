@@ -57,7 +57,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <p id="sum"></p>
 <button class="go" id="start">Lancer</button></div>
 <p>Celui qui a le plus de points à la fin gagne. Cachés : fais tes missions. Chercheurs : touchez vite, chaque prise vaut moitié moins une fois les positions exactes visibles.</p>
-<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, la position des chercheurs et les photos de mission. Évite les visages d’inconnus et les plaques.</p>
+<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, la position des chercheurs et les photos de mission. Les chercheurs voient les photos 30 secondes après les autres. Évite les visages d’inconnus et les plaques.</p>
 <p>Si tu te caches : garde l’écran allumé et cette page ouverte, même en poche. La carte ne bouge pas si l’écran est touché.</p>
 <p>Traverse en regardant la route, pas l’écran. N’entre pas dans les lieux privés.</p>
 <button id="leave">Quitter le salon</button></section>
@@ -310,7 +310,7 @@ function tick(){
     const n=S.g.ps.filter(q=>!q[2]&&status(q[0])==='ok').length;set('alive',`${n} caché${n>1?'s':''} en jeu, toi : ${score(S.id)} points`+(net&&!net.up.size?', connexion perdue':''));
     set('msg',msg);$('msg').className=bad?'bad':'';
     if(t>=total(S.g)&&S.st==='ok'&&outAt){down(S.id,'out',Math.min(t,total(S.g)))}
-    missionUI(t);
+    missionUI(t);tellPics(t);
     if(auto)fit(S.g.lat,S.g.lon,a.r*1.05,a.x,a.y);else if(follow&&pos){view.lat=pos.lat;view.lon=pos.lon}
   }
   render()
@@ -327,12 +327,15 @@ function row(el,name,tag,red,fn){const e=document.createElement(fn?'button':'div
 let sig='';
 function list(id,rows){const s=id+JSON.stringify(rows.map(r=>r.slice(0,3)));if(s===sig)return;sig=s;$(id).replaceChildren();rows.forEach(r=>row($(id),...r))}
 let gsig='';
+/* Un chercheur voit chaque photo 30 s après les autres. À la fin de la partie, tout est visible. */
+const LAG=30,told=new Set(),hold=x=>phase()==='play'&&isSeek(S.id)?Math.max(0,Math.ceil(x[2]+LAG-T())):0;
+function tellPics(t){if(!isSeek(S.id))return;for(const p of S.g.ps)for(const x of doneOf(p[0])){const k=S.g.n+p[0]+':'+x[0];if(MIS[x[1]].ph&&t>=x[2]+LAG&&!told.has(k)){told.add(k);if(t<x[2]+LAG+15){news=`Photo de ${p[1]} visible : touche « Joueurs »`;newsTill=Date.now()+7000;navigator.vibrate?.(200)}}}}
 function gallery(id){
-  const L=S.g.ps.flatMap(p=>doneOf(p[0]).filter(x=>MIS[x[1]].ph).map(x=>({p,x,k:p[0]+':'+x[0]}))),s=id+JSON.stringify(L.map(o=>[o.k,pics.has(o.k),refusals(o.k),S.rj.includes(o.k)]));
-  if(s===gsig)return;gsig=s;$(id).replaceChildren(...L.map(({p,x,k})=>{const f=document.createElement('figure'),c=document.createElement('figcaption'),im=document.createElement(pics.has(k)?'img':'div');
-    if(pics.has(k)){im.src=pics.get(k);im.alt='Photo de mission de '+p[1]}else im.textContent='Photo en attente';
+  const L=S.g.ps.flatMap(p=>doneOf(p[0]).filter(x=>MIS[x[1]].ph).map(x=>({p,x,k:p[0]+':'+x[0]}))),s=id+JSON.stringify(L.map(o=>[o.k,hold(o.x),pics.has(o.k),refusals(o.k),S.rj.includes(o.k)]));
+  if(s===gsig)return;gsig=s;$(id).replaceChildren(...L.map(({p,x,k})=>{const f=document.createElement('figure'),c=document.createElement('figcaption'),w=hold(x),im=document.createElement(pics.has(k)&&!w?'img':'div');
+    if(w)im.textContent=`Visible dans ${w} s`;else if(pics.has(k)){im.src=pics.get(k);im.alt='Photo de mission de '+p[1]}else im.textContent='Photo en attente';
     const n=refusals(k);c.textContent=`${p[1]} : ${title(p[0],x[0],x[1])}. `+(refused(k)?'Refusée, 0 point':`+${MIS[x[1]].p} points`+(n?`, ${n} refus`:''));f.append(im,c);
-    if(p[0]!==S.id){const b=document.createElement('button');b.textContent=S.rj.includes(k)?'Annuler mon refus':'Refuser';b.onclick=()=>{S.rj=S.rj.includes(k)?S.rj.filter(y=>y!==k):[...S.rj,k];save();send();render()};f.append(b)}
+    if(p[0]!==S.id&&!w){const b=document.createElement('button');b.textContent=S.rj.includes(k)?'Annuler mon refus':'Refuser';b.onclick=()=>{S.rj=S.rj.includes(k)?S.rj.filter(y=>y!==k):[...S.rj,k];save();send();render()};f.append(b)}
     return f}))
 }
 const live=()=>[...peers].filter(([,p])=>Date.now()-p.at<20000&&p.st!=='bye');
