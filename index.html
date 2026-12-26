@@ -40,7 +40,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 <div id="hud" hidden><b id="time"></b><span id="zone"></span><span id="edge"></span><span id="alive"></span></div>
 <button id="stats" hidden></button>
-<div id="bar" hidden><p id="msg" role="status"></p><section id="mis" hidden><b id="mt"></b><span id="mi"></span><button id="mb">Prendre la photo</button><input type="file" id="mf" accept="image/*" capture="environment" hidden></section><button id="found" style="background:var(--hot);color:#2a0700">J’ai touché quelqu’un</button><div><button id="zm" class="z" aria-label="Dézoomer">−</button><button id="zp" class="z" aria-label="Zoomer">+</button><button id="vme">Moi</button><button id="vzone">Zone</button><button id="quit">Quitter</button></div></div>
+<div id="bar" hidden><p id="msg" role="status"></p><section id="mis" hidden><b id="mt"></b><span id="mi"></span><button id="mb">Prendre la photo</button><button id="mc">Changer de mission (1 fois)</button><input type="file" id="mf" accept="image/*" capture="environment" hidden></section><button id="found" style="background:var(--hot);color:#2a0700">J’ai touché quelqu’un</button><div><button id="zm" class="z" aria-label="Dézoomer">−</button><button id="zp" class="z" aria-label="Zoomer">+</button><button id="vme">Moi</button><button id="vzone">Zone</button><button id="quit">Quitter</button></div></div>
 <section id="panel" hidden><h1 id="pt"></h1><p id="ph"></p><div class="list" id="pl"></div><div class="pics" id="pp"></div><button class="go" id="pc">Fermer</button></section>
 <main id="sheet">
 <p id="err" role="alert"></p>
@@ -145,13 +145,20 @@ function onMsg(m){
   render()
 }
 const nameOf=id=>S.g.ps.find(p=>p[0]===id)?.[1]||'?';
-/* Missions des cachés : 4 créneaux par partie, un tous les 2 paliers. L'ordre dépend de la graine et du joueur. */
-const MIS=[{n:'Approche-toi à moins de 100 m d’un chercheur',p:150},{n:'Va à moins de 50 m du point jaune',p:100},{n:'Passe à moins de 50 m du centre de la zone',p:100},{n:'Photographie un chercheur sans te faire voir',p:200,ph:1},{n:'Photographie une voiture rouge',p:50,ph:1},{n:'Photographie le numéro de rue',p:100,ph:1}];
+/* Missions des cachés : 4 créneaux par partie, un tous les 2 paliers. Le choix dépend des distances, voir choose(). */
+const MIS=[{n:'Approche-toi à moins de 100 m d’un chercheur',p:150},{n:'Va à moins de 50 m du point jaune',p:100},{n:'Passe à moins de 50 m du centre de la zone',p:100},{n:'Photographie un chercheur sans te faire voir',p:200,ph:1},
+  {n:'Mets au moins 400 m entre toi et les chercheurs',p:150},{n:'Éloigne-toi de l’endroit où tu es',p:75},{n:'Va à moins de 40 m du bord de la zone, sans en sortir',p:100},
+  ...[['une voiture rouge',50],['le numéro de rue',100],['une plaque de rue avec la lettre',75],['une porte bleue',75],['une boîte aux lettres jaune',75],['un vélo',50],['un drapeau',100],['une statue ou une fontaine',100],['un banc public',50],['ton reflet dans une vitrine',75],['un animal',100],['une enseigne de boulangerie',75],['une fleur ou une plante en pot',50],['un objet en forme de cœur ou d’étoile',150]].map(([n,p])=>({n:'Photographie '+n,p,ph:1}))];
+const K_NUM=8,K_LET=9;
+/* Ne propose que du faisable : near = distance du chercheur le plus proche, rem = secondes restantes, marche à 0,9 m/s. */
+function choose(rem,z,dc,near,past){
+  const w=rem*.9,edge=z.r-dc,ok={0:near>150&&near<=Math.min(600,w),3:near<=Math.min(500,w),4:near<250&&400-near<=w&&z.r>=300,1:z.r>=80,2:dc>=100&&dc<=w,5:z.r>=220&&w>=200,6:edge>=80&&edge<=w};
+  const free=l=>l.filter(k=>!past.includes(k)&&(k>6||ok[k])),G=[[.4,free([0,3,4])],[.3,free([1,2,5,6])],[.3,free(MIS.map((_,k)=>k).slice(7))]].filter(x=>x[1].length);
+  let r=Math.random()*G.reduce((n,x)=>n+x[0],0);const l=(G.find(x=>(r-=x[0])<0)||G[G.length-1])[1];return l[Math.floor(Math.random()*l.length)]}
 const pics=new Map(),asked=new Map(),PER=()=>2*S.g.every,LIM=()=>1.6*S.g.every;
 const hash=x=>{let h=7;for(const c of x)h=Math.imul(h,31)+c.charCodeAt(0)|0;return h};
-const orderOf=id=>{const r=rng(S.g.seed^hash(id)),a=MIS.map((_,i)=>i);for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const streetNo=(id,slot)=>1+Math.floor(rng(S.g.seed^hash(id+slot))()*40);
-const title=(id,slot,k)=>MIS[k].n+(k===5?' '+streetNo(id,slot):'');
+const draw1=(id,slot,n)=>Math.floor(rng(S.g.seed^hash(id+slot))()*n);
+const title=(id,slot,k)=>MIS[k].n+(k===K_NUM?' '+(1+draw1(id,slot,40)):k===K_LET?' '+'ABCDEILMNOPRSTU'[draw1(id,slot,15)]:'');
 const okMs=a=>Array.isArray(a)?a.filter(x=>Array.isArray(x)&&Number.isInteger(x[0])&&x[0]>=0&&x[0]<4&&MIS[x[1]]&&num(x[2])).filter((x,i,l)=>l.findIndex(y=>y[0]===x[0])===i):[];
 const doneOf=id=>isSeek(id)?[]:id===S.id?S.ms:S.oth[id]?.ms||[];
 /* Une photo ne compte plus si plus de la moitié des autres joueurs la refusent. */
@@ -177,27 +184,33 @@ function onPic(m){
 const nearSeek=()=>{let b=Infinity;for(const p of S.g.ps)if(p[2]&&status(p[0])==='ok'){const q=peers.get(p[0]);if(q?.p&&Date.now()-q.at<20000&&pos){const d=rel(pos,{lat:q.p[0],lon:q.p[1]});b=Math.min(b,Math.hypot(d.x,d.y))}}return b};
 const isDone=slot=>S.ms.some(x=>x[0]===slot);
 function win(t){const c=S.cur;if(!c||isDone(c.s))return;S.ms.push([c.s,c.k,t]);news=`Mission réussie : +${MIS[c.k].p} points`;newsTill=Date.now()+5000;navigator.vibrate?.([80,60,80]);save();send()}
+function give(t,slot,z,here,dc,past,sw){
+  const rem=slot*PER()+LIM()-t,k=choose(rem,z,dc,nearSeek(),past);S.cur={n:S.g.n,s:slot,k,past:[...past,k],sw};
+  if(k===1){let q=null;const D=Math.min(350,z.r*.7,rem*.75);for(let i=0;i<40&&!q;i++){const a=Math.random()*TAU,x=here.x+Math.cos(a)*D,y=here.y+Math.sin(a)*D;if(Math.hypot(x-z.x,y-z.y)<z.r*.85)q=[x,y]}
+    q=q||[z.x,z.y];const o=proj(S.g.lat,S.g.lon),m=mpu(S.g.lat),[la,lo]=unproj(o[0]+q[0]/m,o[1]+q[1]/m);S.cur.la=la;S.cur.lo=lo}
+  if(k===5){S.cur.la=pos.lat;S.cur.lo=pos.lon;S.cur.d=Math.round(Math.min(300,rem*.7)/10)*10}
+  save()}
 /* Mission en cours : la crée au début du créneau, puis vérifie au GPS celles sans photo. */
 function mission(t,fresh){
   const slot=Math.floor(t/PER());if(slot>3||!pos)return;
   const z=zoneAt(t),here=rel(pos,S.g),dc=Math.hypot(here.x-z.x,here.y-z.y);
-  if(S.cur?.s!==slot||S.cur.n!==S.g.n){let k=orderOf(S.id)[slot];if(k===2&&(dc<100||dc>LIM()))k=1;
-    S.cur={n:S.g.n,s:slot,k};
-    if(k===1){let q=null;const D=Math.min(350,z.r*.7);for(let i=0;i<40&&!q;i++){const a=Math.random()*TAU,x=here.x+Math.cos(a)*D,y=here.y+Math.sin(a)*D;if(Math.hypot(x-z.x,y-z.y)<z.r*.85)q=[x,y]}
-      q=q||[z.x,z.y];const o=proj(S.g.lat,S.g.lon),m=mpu(S.g.lat),[la,lo]=unproj(o[0]+q[0]/m,o[1]+q[1]/m);S.cur.la=la;S.cur.lo=lo}
-    save();if(!isDone(slot))navigator.vibrate?.([60,60,60,60,60])}
+  if(S.cur?.s!==slot||S.cur.n!==S.g.n){give(t,slot,z,here,dc,S.cur?.n===S.g.n?S.cur.past:[],false);if(!isDone(slot))navigator.vibrate?.([60,60,60,60,60])}
   if(!fresh||isDone(slot)||t>slot*PER()+LIM())return;
   const c=S.cur;if(c.k===0&&nearSeek()<=100)win(t);
   if(c.k===1){const d=rel(pos,{lat:c.la,lon:c.lo});if(Math.hypot(d.x,d.y)<=50)win(t)}
   if(c.k===2&&dc<=50)win(t);
+  if(c.k===4){const d=nearSeek();if(d>=400&&d<Infinity)win(t)}
+  if(c.k===5){const d=rel(pos,{lat:c.la,lon:c.lo});if(Math.hypot(d.x,d.y)>=c.d)win(t)}
+  if(c.k===6&&z.r-dc<=40&&dc<=z.r)win(t);
 }
 function missionUI(t){
   const c=S.cur,on=hider()&&S.st==='ok'&&t>=0&&c&&c.n===S.g.n;$('mis').hidden=!on;if(!on)return;
   const next=(c.s+1)*PER(),end=c.s*PER()+LIM(),ok=isDone(c.s),live=!ok&&t<=end,wait=c.s<3?`Prochaine mission dans ${clock(next-t)}.`:'C’était la dernière mission.';
   set('mt',ok?'Mission réussie':live?`${title(S.id,c.s,c.k)} : ${MIS[c.k].p} points`:'Mission ratée');
-  let i=wait;if(live){const near=nearSeek();i='Encore '+clock(end-t);if((c.k===0||c.k===3))i+=near<Infinity?`. Chercheur le plus proche : ${near<100?'moins de 100':'environ '+Math.round(near/100)*100} m`:'. Position des chercheurs inconnue';
+  let i=wait;if(live){const near=nearSeek();i='Encore '+clock(end-t);if([0,3,4].includes(c.k))i+=near<Infinity?`. Chercheur le plus proche : ${near<100?'moins de 100':'environ '+Math.round(near/100)*100} m`:'. Position des chercheurs inconnue';
+    if(c.k===5&&pos){const d=rel(pos,{lat:c.la,lon:c.lo});i+=`. ${Math.round(Math.hypot(d.x,d.y))} m sur ${c.d} m`}
     if(c.k===1&&pos){const d=rel(pos,{lat:c.la,lon:c.lo});i+=`. Point à ${dist(Math.hypot(d.x,d.y))}. S’il est inaccessible, laisse tomber`}}
-  set('mi',i+(live?'.':''));$('mb').hidden=!(live&&MIS[c.k].ph);
+  set('mi',i+(live?'.':''));$('mb').hidden=!(live&&MIS[c.k].ph);$('mc').hidden=!(live&&!c.sw&&end-t>120);
 }
 /* Élimination : la première annonce reçue compte, puis elle est affichée à tous. */
 function down(id,st,t,by,who){
@@ -367,6 +380,7 @@ $('start').onclick=()=>{const ps=[[S.id,S.name],...live().map(([id,p])=>[id,p.na
   S.g={n:Date.now(),lat:+view.lat.toFixed(6),lon:+view.lon.toFixed(6),R:+$('rad').value,every:$('dur').value*60,hide:$('hid').value*60,start:Date.now(),seed:Math.random()*1e9|0,ps};adopt();tick()};
 let arm=0;const twice=(b,label,fn)=>{$(b).onclick=()=>{if(Date.now()-arm<3000&&$(b).dataset.a){delete $(b).dataset.a;set(b,label);return fn()}arm=Date.now();$(b).dataset.a=1;set(b,'Touche encore pour confirmer');setTimeout(()=>{delete $(b).dataset.a;set(b,label)},3000)}};
 /* Photo réduite à 640 px et réencodée : le lieu et l'heure cachés dans le fichier disparaissent. */
+$('mc').onclick=()=>{const c=S?.cur,t=T();if(!c||c.sw||isDone(c.s)||!pos||!hider())return;const z=zoneAt(t),h=rel(pos,S.g);give(t,c.s,z,h,Math.hypot(h.x-z.x,h.y-z.y),c.past,true);tick()};
 $('mb').onclick=()=>$('mf').click();
 $('mf').onchange=async()=>{const f=$('mf').files[0];$('mf').value='';const c=S?.cur;if(!f||!c)return;const url=URL.createObjectURL(f),im=new Image;
   try{im.src=url;await im.decode();const k=Math.min(1,640/Math.max(im.naturalWidth,im.naturalHeight)),v=document.createElement('canvas');v.width=im.naturalWidth*k;v.height=im.naturalHeight*k;v.getContext('2d').drawImage(im,0,0,v.width,v.height);
