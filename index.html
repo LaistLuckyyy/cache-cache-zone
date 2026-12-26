@@ -9,13 +9,15 @@
 *{box-sizing:border-box;min-width:0}
 html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;height:100%;margin:0;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.45 Rubik,system-ui,sans-serif}
 [hidden]{display:none!important}
-canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#map{position:fixed!important;inset:0;background:#f3f4f6}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 button{font:800 17px Rubik,system-ui,sans-serif;min-height:48px;border:0;border-radius:14px;padding:10px 16px;cursor:pointer;color:var(--ink);background:#29513a}
 button:disabled{opacity:.5}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .go{background:var(--sun);color:#1c2406;width:100%}
 #osm{position:fixed;right:0;top:0;background:#fffd;color:#123;font-size:13px;padding:2px 6px;z-index:1}
-#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+#hud{position:fixed;top:28px;left:12px;right:12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
 #hud>*{background:#10291ceb;border-radius:12px;padding:6px 11px;font-size:15px}
+#hud>:empty{display:none}#sk.near{background:#c8321a}
 #hud b{font-size:38px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
 #msg{text-align:center;font-weight:800;font-size:27px;line-height:1.15;pointer-events:none;border-radius:16px;padding:14px;background:#10291ceb}
 #msg:empty{display:none}#msg.bad{background:#c8321a}
@@ -36,9 +38,10 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 #err{background:#a32c17;border-radius:12px;padding:10px 12px}#err:empty{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
+<div id="map" aria-hidden="true"></div>
 <canvas id="c" aria-label="Plan de la ville avec la zone de jeu"></canvas>
-<a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
-<div id="hud" hidden><b id="time"></b><span id="zone"></span><span id="edge"></span><span id="alive"></span></div>
+<a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap, OpenMapTiles, OpenFreeMap</a>
+<div id="hud" hidden><b id="time"></b><span id="zone"></span><span id="edge"></span><span id="alive"></span><span id="sk"></span></div>
 <button id="stats" hidden></button>
 <div id="bar" hidden><p id="msg" role="status"></p><section id="mis" hidden><b id="mt"></b><span id="mi"></span><button id="mb">Prendre la photo</button><button id="mc">Changer de mission (1 fois)</button><input type="file" id="mf" accept="image/*" capture="environment" hidden></section><button id="found" style="background:var(--hot);color:#2a0700">J’ai touché quelqu’un</button><div><button id="zm" class="z" aria-label="Dézoomer">−</button><button id="zp" class="z" aria-label="Zoomer">+</button><button id="vme">Moi</button><button id="vzone">Zone</button><button id="quit">Quitter</button></div></div>
 <section id="panel" hidden><h1 id="pt"></h1><p id="ph"></p><div class="list" id="pl"></div><div class="pics" id="pp"></div><button class="go" id="pc">Fermer</button></section>
@@ -58,7 +61,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <p id="sum"></p>
 <button class="go" id="start">Lancer</button></div>
 <p>Celui qui a le plus de points à la fin gagne. Cachés : fais tes missions. Chercheurs : touchez vite, chaque prise vaut moitié moins dans le dernier quart de la partie.</p>
-<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, la position des chercheurs et les photos de mission. Les chercheurs voient les photos 30 secondes après les autres. Évite les visages d’inconnus et les plaques.</p>
+<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, les photos de mission, et la position des chercheurs en temps réel, que les cachés voient sur leur carte. Les chercheurs voient les photos 30 secondes après les autres. Évite les visages d’inconnus et les plaques.</p>
 <p>Si tu te caches : garde l’écran allumé et cette page ouverte, même en poche. La carte ne bouge pas si l’écran est touché.</p>
 <p>Traverse en regardant la route, pas l’écran. N’entre pas dans les lieux privés.</p>
 <button id="leave">Quitter le salon</button></section>
@@ -227,7 +230,7 @@ const fate=id=>{const st=status(id),[t,by]=S.info[id]||[],at=num(t)&&t>0?' à '+
   return st==='ok'?(isSeek(id)?'Chercheur':'Caché'):st==='found'?`Touché${by?' par '+by:''}${at}`:st==='out'?'Hors zone'+at:'Parti'+at};
 const isSeek=id=>!!S.g.ps.find(p=>p[0]===id)?.[2];
 const inGame=id=>!!S.g&&S.g.ps.some(p=>p[0]===id);
-function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};S.ms=[];S.cur=null;S.rj=[];S.oth={};pics.clear();news='';panel=false;outAt=outMs=0;stage=-1;circ=null;auto=true;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
+function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};S.ms=[];S.cur=null;S.rj=[];S.oth={};pics.clear();news='';panel=false;outAt=outMs=0;stage=-1;circ=null;track.clear();auto=true;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
 const T=()=>(Date.now()-S.g.start)/1000-S.g.hide;
 const status=id=>{if(id!==S.id&&S.dead[id])return S.dead[id];const p=id===S.id?S:peers.get(id);return p&&p.gn===S.g.n?p.st:'ok'};
 function result(){if(!S.g)return null;const a=s=>S.g.ps.filter(p=>!!p[2]===s&&status(p[0])==='ok');const hid=a(false).length,sk=a(true).length;
@@ -244,30 +247,80 @@ function tile(z,x,y){const k=z+'/'+x+'/'+y;let t=tiles.get(k);if(!t){t=new Image
 const midY=()=>$('sheet').hidden?H/2:Math.max(90,(H-$('sheet').offsetHeight)/2);
 function fit(la,lo,r,x=0,y=0){const c=proj(la,lo),k=mpu(la),room=Math.min(W,midY()*2)*.86;view.z=Math.max(3,Math.min(18.5,Math.log2(room/(2*r)*k/256)));
   [view.lat,view.lon]=unproj(c[0]+x/k,c[1]+y/k)}
+/* Fond de carte vectoriel (MapLibre, données OpenStreetMap via OpenFreeMap), aux couleurs claires d'un plan de ville.
+   S'il ne se charge pas, les images OpenStreetMap restent affichées. */
+let gl=null,glOK=false,glAt='';
+function mapStyle(){
+  const V=(id,type,sl,paint,x={})=>({id,type,source:'m','source-layer':sl,paint,...x}),is=(k,...v)=>['match',['get',k],v,true,false],Z=(...a)=>['interpolate',['exponential',1.5],['zoom'],...a];
+  const road=(id,cls,fill,edge,w,min)=>[[id+'-bord',edge,w.map((v,i)=>i%2?v+(v<3?.8:2):v)],[id,fill,w]].map(([n,color,ww])=>V(n,'line','transportation',{'line-color':color,'line-width':Z(...ww),'line-opacity':['match',['get','brunnel'],'tunnel',.45,1]},{minzoom:min,filter:is('class',...cls),layout:{'line-cap':'round','line-join':'round'}}));
+  const roads=[road('ruelle',['service','track'],'#ffffff','#dde1e7',[14,.6,17,5,20,18],14),road('rue',['minor'],'#ffffff','#d3d9e1',[12,.6,14,2.6,16,7,20,40],12),road('moyenne',['secondary','tertiary'],'#ffffff','#c5cdd8',[10,.7,14,5,16,11,20,56],9),road('grande',['primary','trunk'],'#ffe9a3','#e3c67a',[8,1,14,6.5,16,13,20,64],7),road('autoroute',['motorway'],'#ffd271','#e2a63f',[6,1,14,7,16,14,20,68],5)];
+  const txt=(color,w=1.6)=>({'text-color':color,'text-halo-color':'#ffffff','text-halo-width':w}),name=['coalesce',['get','name:fr'],['get','name'],''];
+  const label=(id,sl,color,size,x,layout={})=>V(id,'symbol',sl,txt(color),{...x,layout:{'text-field':name,'text-font':[/^(ville|quartier)/.test(id)?'Noto Sans Bold':'Noto Sans Regular'],'text-size':size,'text-max-width':8,...layout}});
+  const along={'symbol-placement':'line','symbol-spacing':320,'text-max-angle':35,'text-padding':4};
+  return{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{m:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},layers:[
+    {id:'fond',type:'background',paint:{'background-color':'#f3f4f6'}},
+    V('sol','fill','landuse',{'fill-color':['match',['get','class'],['hospital'],'#fbe9e9',['school','university','college'],'#ebecf2',['commercial','retail'],'#fbf4e6','#eceef2']},{filter:is('class','hospital','school','university','college','commercial','retail','industrial','railway')}),
+    V('vert','fill','landcover',{'fill-color':['match',['get','class'],'wood','#bde5c2','sand','#f8f0cf','#cdedcf']},{filter:is('class','wood','grass','sand','wetland','farmland')}),
+    V('parc','fill','park',{'fill-color':'#c6ebc9'}),
+    V('jeux','fill','landuse',{'fill-color':'#b3e0ba'},{filter:is('class','pitch','track','playground','stadium','cemetery')}),
+    V('eau','fill','water',{'fill-color':'#8fd6f0'}),
+    V('ruisseau','line','waterway',{'line-color':'#8fd6f0','line-width':Z(10,.8,14,2,20,14)},{filter:['!=',['get','brunnel'],'tunnel']}),
+    V('batiment','fill','building',{'fill-color':'#e4e7ec','fill-outline-color':'#cfd5dd','fill-opacity':['interpolate',['linear'],['zoom'],13,0,14.5,1]},{minzoom:13}),
+    V('rail','line','transportation',{'line-color':'#bcc3cd','line-width':Z(12,.6,16,2,20,5)},{filter:['all',is('class','rail','transit'),['!=',['get','brunnel'],'tunnel']],minzoom:11}),
+    V('chemin','line','transportation',{'line-color':'#ffffff','line-width':Z(14,1,17,4,20,16)},{filter:['all',is('class','path','pedestrian'),['==',['geometry-type'],'LineString']],minzoom:14}),
+    ...roads.map(r=>r[0]),...roads.map(r=>r[1]),
+    label('eau-nom','water_name','#2a7898',13,{},{'text-letter-spacing':.08}),
+    label('rue-nom','transportation_name','#4c5562',['interpolate',['linear'],['zoom'],14,11,18,15],{minzoom:14.5,filter:is('class','minor','service','track','path','pedestrian')},along),
+    label('avenue-nom','transportation_name','#3f4754',['interpolate',['linear'],['zoom'],12,11,18,16],{minzoom:12.5,filter:is('class','primary','secondary','tertiary','trunk')},along),
+    V('lieu-point','circle','poi',{'circle-radius':['interpolate',['linear'],['zoom'],15,3.5,18,6],'circle-color':['match',['get','class'],['restaurant','fast_food','cafe','bar','beer','bakery','ice_cream'],'#f28b30',['park','garden','playground'],'#34a058',['bus','railway','rail'],'#1a73e8',['hospital','pharmacy','doctors'],'#e0453a',['shop','grocery','clothing_store','supermarket'],'#3f7fe0',['museum','attraction','art_gallery','castle','monument','theatre','cinema'],'#12a0a8','#7b8794'],'circle-stroke-color':'#ffffff','circle-stroke-width':1.5},{minzoom:15,filter:['<',['get','rank'],['step',['zoom'],8,16,16,17,40]]}),
+    label('lieu-nom','poi','#55606e',12,{minzoom:15.5,filter:['<',['get','rank'],['step',['zoom'],6,16.5,14,17.5,40]]},{'text-anchor':'top','text-offset':[0,.7],'text-optional':true}),
+    label('quartier-nom','place','#66707d',['interpolate',['linear'],['zoom'],11,11,15,15],{minzoom:11,maxzoom:16.5,filter:is('class','suburb','neighbourhood','quarter','hamlet')}),
+    label('ville-nom','place','#262c35',['interpolate',['linear'],['zoom'],6,13,13,22],{maxzoom:15,filter:is('class','city','town','village')})]}}
+function vectorMap(){
+  try{gl=new maplibregl.Map({container:'map',style:mapStyle(),center:[view.lon,view.lat],zoom:view.z-1,interactive:false,attributionControl:false,fadeDuration:150,maxZoom:20,pixelRatio:Math.min(devicePixelRatio||1,2)});
+    gl.on('error',e=>console.warn('carte',e.error?.message));
+    gl.once('load',()=>{glOK=true;draw()});
+    gl.on('webglcontextlost',()=>{glOK=false;draw()});gl.on('webglcontextrestored',()=>{glOK=true;draw()})}
+  catch(e){console.warn('carte',e);gl=null;glOK=false}}
+{const c=document.createElement('link'),j=document.createElement('script'),B='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl';
+  c.rel='stylesheet';c.href=B+'.css';j.src=B+'.js';j.onload=vectorMap;document.head.append(c,j)}
+/* Position des chercheurs vue par les cachés, avec la tendance sur 10 s environ. */
+const track=new Map();
+function seekers(){const now=Date.now();return S.g.ps.filter(p=>p[2]&&status(p[0])==='ok').map(p=>({p,q:peers.get(p[0])})).filter(o=>o.q?.p&&o.q.gn===S.g.n&&now-o.q.at<60000).map(({p,q})=>{
+  const r=pos?rel(pos,{lat:q.p[0],lon:q.p[1]}):null,d=r?Math.hypot(r.x,r.y):Infinity;let k=track.get(p[0]);
+  if(!k)track.set(p[0],k={d,t:now,dir:'',hot:false});
+  if(now-k.t>9000){k.dir=d<k.d-12?', se rapproche':d>k.d+12?', s’éloigne':'';k.d=d;k.t=now}
+  return{name:p[1],la:q.p[0],lo:q.p[1],d,k,lost:now-q.at>20000}}).sort((a,b)=>a.d-b.d)}
 function draw(){
   const sc=256*2**view.z,c=proj(view.lat,view.lon),cx=W/2,cy=midY();
-  g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#dfe3d6';g.fillRect(0,0,W,H);
+  g.setTransform(dpr,0,0,dpr,0,0);
+  if(gl){const m=unproj(c[0],c[1]+(H/2-cy)/sc),k=[m[0].toFixed(7),m[1].toFixed(7),view.z.toFixed(4)].join();if(k!==glAt){glAt=k;gl.jumpTo({center:[m[1],m[0]],zoom:view.z-1})}}
+  if(glOK)g.clearRect(0,0,W,H);else{
+  g.fillStyle='#dfe3d6';g.fillRect(0,0,W,H);
   const tz=Math.min(19,Math.round(view.z)),n=2**tz,ts=sc/n,x0=Math.floor((c[0]*sc-cx)/ts),y0=Math.floor((c[1]*sc-cy)/ts);
   for(let x=x0;x*ts-c[0]*sc+cx<W;x++)for(let y=Math.max(0,y0);y<n&&y*ts-c[1]*sc+cy<H;y++){const t=tile(tz,(x%n+n)%n,y);
-    if(t.complete&&t.naturalWidth)g.drawImage(t,x*ts-c[0]*sc+cx,y*ts-c[1]*sc+cy,ts+.6,ts+.6)}
+    if(t.complete&&t.naturalWidth)g.drawImage(t,x*ts-c[0]*sc+cx,y*ts-c[1]*sc+cy,ts+.6,ts+.6)}}
   if(!S)return;
   let Z=null,ctr=null;const ph=phase();
   if(ph==='play'||ph==='end'){ctr=S.g;Z=zoneAt(T())}else if(S.host){ctr=view;Z={x:0,y:0,r:val('rad')}}
   if(Z){const o=proj(ctr.lat,ctr.lon),k=sc/mpu(ctr.lat),X=(o[0]-c[0])*sc+cx+Z.x*k,Y=(o[1]-c[1])*sc+cy+Z.y*k;
-    g.fillStyle='#4a125f88';g.beginPath();g.rect(0,0,W,H);g.arc(X,Y,Z.r*k,0,TAU,true);g.fill('evenodd');
-    g.lineWidth=5;g.strokeStyle='#ff3d1c';g.beginPath();g.arc(X,Y,Z.r*k,0,TAU);g.stroke();
-    if(Z.next){g.lineWidth=4;g.setLineDash([10,8]);g.strokeStyle='#10291c';g.beginPath();g.arc(X+(Z.next.x-Z.x)*k,Y+(Z.next.y-Z.y)*k,Z.next.r*k,0,TAU);g.stroke();g.setLineDash([])}
+    g.fillStyle='#20304a66';g.beginPath();g.rect(0,0,W,H);g.arc(X,Y,Z.r*k,0,TAU,true);g.fill('evenodd');
+    g.lineWidth=4;g.strokeStyle='#ea4335';g.beginPath();g.arc(X,Y,Z.r*k,0,TAU);g.stroke();
+    if(Z.next){g.lineWidth=4;g.setLineDash([10,8]);g.strokeStyle='#3c4657';g.beginPath();g.arc(X+(Z.next.x-Z.x)*k,Y+(Z.next.y-Z.y)*k,Z.next.r*k,0,TAU);g.stroke();g.setLineDash([])}
     if(ctr===view){g.fillStyle='#ff3d1c';g.beginPath();g.arc(X,Y,5,0,TAU);g.fill()}}
   if(ph==='play'){const seek=isSeek(S.id);
     const show=seek?S.g.ps.map((p,i)=>({p,i,q:peers.get(p[0])})).filter(o=>!o.p[2]&&status(o.p[0])==='ok'&&o.q?.gn===S.g.n&&o.q.c).map(o=>[o.q.c,COL[o.i%COL.length],o.p[1]+(Date.now()-o.q.at>20000?' (signal perdu)':'')]):circ&&S.st==='ok'?[[circ,'#0b62d6','Vu par les chercheurs']]:[];
     for(const[q,col,name]of show){const o=proj(q[0],q[1]),X=(o[0]-c[0])*sc+cx,Y=(o[1]-c[1])*sc+cy,r=(q[2]||q[3])*sc/mpu(q[0]);
-      g.globalAlpha=.24;g.fillStyle=col;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill();g.globalAlpha=1;g.lineWidth=4;g.strokeStyle=col;g.stroke();
+      g.globalAlpha=seek?.2:.1;g.fillStyle=col;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill();g.globalAlpha=1;g.lineWidth=4;g.strokeStyle=col;g.stroke();
       if(!q[2]){g.beginPath();g.arc(X,Y,9,0,TAU);g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke()}
       g.font='800 15px Rubik,system-ui,sans-serif';g.textAlign='center';const w=g.measureText(name).width+14,ty=Y-(q[2]?r:24);lx=Math.max(w/2+4,Math.min(W-w/2-4,X));g.fillStyle=col;g.fillRect(lx-w/2,ty-12,w,24);g.fillStyle='#fff';g.fillText(name,lx,ty+5)}}
   if(ph==='play'&&hider()&&S.st==='ok'&&S.cur?.n===S.g.n&&!isDone(S.cur.s)&&T()<=S.cur.s*PER()+LIM()&&(S.cur.k===1||S.cur.k===2)){const k=sc/mpu(S.g.lat),o=proj(S.g.lat,S.g.lon),z=zoneAt(T()),q=S.cur.k===1?proj(S.cur.la,S.cur.lo):null,X=((q||o)[0]-c[0])*sc+cx+(q?0:z.x*k),Y=((q||o)[1]-c[1])*sc+cy+(q?0:z.y*k);
     g.fillStyle='#ffd93b66';g.strokeStyle='#1c2406';g.lineWidth=3;g.beginPath();g.arc(X,Y,Math.max(12,50*k),0,TAU);g.fill();g.stroke();g.fillStyle='#ffd93b';g.beginPath();g.arc(X,Y,8,0,TAU);g.fill();g.stroke()}
   if(pos){const o=proj(pos.lat,pos.lon),X=(o[0]-c[0])*sc+cx,Y=(o[1]-c[1])*sc+cy,d=(r,f)=>{g.fillStyle=f;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill()};
-    d(pos.acc*sc/mpu(pos.lat),'#1283cc33');d(11,'#fff');d(8,'#1283cc')}
+    d(pos.acc*sc/mpu(pos.lat),'#1a73e82e');g.shadowColor='#0006';g.shadowBlur=6;d(11,'#fff');g.shadowBlur=0;d(8,'#1a73e8')}
+  if(ph==='play'&&hider())for(const o of seekers()){const q=proj(o.la,o.lo),X=(q[0]-c[0])*sc+cx,Y=(q[1]-c[1])*sc+cy,t=o.name+(o.lost?' (signal perdu)':'');
+    g.globalAlpha=o.lost?.55:1;g.shadowColor='#0006';g.shadowBlur=6;g.fillStyle='#fff';g.beginPath();g.arc(X,Y,13,0,TAU);g.fill();g.shadowBlur=0;g.fillStyle='#ea4335';g.beginPath();g.arc(X,Y,10,0,TAU);g.fill();
+    g.font='800 14px Rubik,system-ui,sans-serif';g.textAlign='center';const w=g.measureText(t).width+14,lx=Math.max(w/2+4,Math.min(W-w/2-4,X));g.fillStyle='#b3261e';g.fillRect(lx-w/2,Y-40,w,23);g.fillStyle='#fff';g.fillText(t,lx,Y-24);g.globalAlpha=1}
 }
 const pts=new Map();
 cv.addEventListener('pointerdown',e=>{if(hider())return;cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])});
@@ -315,6 +368,8 @@ function tick(){
     const n=S.g.ps.filter(q=>!q[2]&&status(q[0])==='ok').length;set('alive',`${n} caché${n>1?'s':''} en jeu, toi : ${score(S.id)} points`+(net&&!net.up.size?', connexion perdue':''));
     set('msg',msg);$('msg').className=bad?'bad':'';
     if(t>=total(S.g)&&S.st==='ok'&&outAt){down(S.id,'out',Math.min(t,total(S.g)))}
+    {const L=!seek?seekers():[],o=L[0];set('sk',seek?'':!o?'Chercheur : position inconnue':o.d===Infinity?'':`${o.name} (chercheur) à ${dist(o.d)}${o.lost?', signal perdu':o.k.dir}`);$('sk').className=o&&o.d<150&&!o.lost?'near':'';
+      if(S.st==='ok')for(const x of L){if(x.d<100&&!x.k.hot&&!x.lost&&t>=0){x.k.hot=true;news=`${x.name} est à moins de 100 m !`;newsTill=now+6000;navigator.vibrate?.([400,150,400])}else if(x.d>150)x.k.hot=false}}
     missionUI(t);tellPics(t);
     if(auto)fit(S.g.lat,S.g.lon,a.r*1.05,a.x,a.y);else if(follow&&pos){view.lat=pos.lat;view.lon=pos.lon}
   }
@@ -417,6 +472,7 @@ $('name').value=store('ccz-name')||'';homeUI();
 addEventListener('resize',size);size();render();
 if(self!==top||!isSecureContext||!navigator.geolocation){set('err','Le GPS est bloqué ici. Ouvre le jeu depuis son adresse https, dans Safari ou Chrome.');$('enter').disabled=true}
 else{const c=codeOf(),o=c&&store('ccz:'+c);if(o&&o.st!=='bye'&&$('name').value)enter(c,false)}
-setInterval(tick,500);setInterval(send,4000);
+setInterval(tick,500);/* Les chercheurs envoient leur position toutes les 2 s, les autres leur état toutes les 4 s. */
+let beat=0;setInterval(()=>{if(++beat%2===0||S?.g&&phase()==='play'&&isSeek(S.id))send()},2000);
 }
 </script></body></html>
