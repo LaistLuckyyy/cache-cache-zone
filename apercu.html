@@ -272,6 +272,7 @@ function paintMap(st){
 async function vectorMap(){
   try{const st=paintMap(await(await fetch('https://tiles.openfreemap.org/styles/liberty')).json());
     gl=new maplibregl.Map({container:'map',style:st,center:[view.lon,view.lat],zoom:view.z-1,interactive:false,attributionControl:false,fadeDuration:150,maxZoom:20,pixelRatio:Math.min(devicePixelRatio||1,2)});
+    /*DBG*/{const ev={};for(const n of['styledata','sourcedata','dataloading','render','idle','load'])gl.on(n,()=>ev[n]=(ev[n]||0)+1);setInterval(()=>set('err','carte '+JSON.stringify(ev)+' style '+gl.isStyleLoaded()+' tuiles '+gl.areTilesLoaded()+' vis '+document.visibilityState),2000);if(location.search.includes('force'))setTimeout(()=>{glOK=true;draw()},6000)}
     gl.once('load',()=>{glOK=true;draw()});gl.on('error',e=>set('err','Carte : '+e.error?.message));
     gl.on('webglcontextlost',()=>{glOK=false;draw()});gl.on('webglcontextrestored',()=>{glOK=true;draw()})}
   catch(e){set('err','Carte : '+String(e.message||e).slice(0,400));gl=null;glOK=false}}
