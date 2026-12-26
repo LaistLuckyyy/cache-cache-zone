@@ -272,9 +272,9 @@ function paintMap(st){
 async function vectorMap(){
   try{const st=paintMap(await(await fetch('https://tiles.openfreemap.org/styles/liberty')).json());
     gl=new maplibregl.Map({container:'map',style:st,center:[view.lon,view.lat],zoom:view.z-1,interactive:false,attributionControl:false,fadeDuration:150,maxZoom:20,pixelRatio:Math.min(devicePixelRatio||1,2)});
-    gl.once('load',()=>{glOK=true;draw()});gl.on('error',e=>console.warn('carte',e.error?.message));
+    gl.once('load',()=>{glOK=true;draw()});gl.on('error',e=>set('err','Carte : '+e.error?.message));
     gl.on('webglcontextlost',()=>{glOK=false;draw()});gl.on('webglcontextrestored',()=>{glOK=true;draw()})}
-  catch(e){console.warn('carte',e);gl=null;glOK=false}}
+  catch(e){set('err','Carte : '+String(e.message||e).slice(0,400));gl=null;glOK=false}}
 {const c=document.createElement('link'),j=document.createElement('script'),B='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl';
   c.rel='stylesheet';c.href=B+'.css';j.src=B+'.js';j.onload=vectorMap;document.head.append(c,j)}
 /* Position des chercheurs vue par les cachés, avec la tendance sur 10 s environ. */
