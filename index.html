@@ -20,8 +20,7 @@ button:disabled{opacity:.5}button:focus-visible,input:focus-visible,a:focus-visi
 #msg{position:fixed;left:16px;right:16px;bottom:150px;text-align:center;font-weight:800;font-size:27px;line-height:1.15;pointer-events:none;border-radius:16px;padding:14px;background:#10291ceb}
 #msg:empty{display:none}#msg.bad{background:#c8321a}
 #bar{position:fixed;left:12px;right:12px;bottom:16px;display:grid;gap:8px}
-#bar div{display:flex;gap:8px}#slide:not([hidden]){position:relative;height:60px;border-radius:30px;background:#10291ceb;display:grid!important;place-items:center;padding-left:60px;touch-action:none}#bar #knob{position:absolute;left:4px;top:4px;width:72px;height:52px;border-radius:26px;background:var(--sun);color:#1c2406;touch-action:none;padding:0}
-#bar .z{font-size:24px!important;padding:0}#bar div button{flex:1;padding:10px 6px;background:#10291ceb;font-size:15px}
+#bar div{display:flex;gap:8px}#bar .z{font-size:24px!important;padding:0}#bar div button{flex:1;padding:10px 6px;background:#10291ceb;font-size:15px}
 #sheet{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:520px;max-height:66%;overflow:auto;background:var(--deep);border-radius:24px 24px 0 0;padding:18px 20px 24px;display:grid;gap:12px}
 #stats{position:fixed;top:28px;right:12px;min-height:44px;padding:6px 14px;font-size:15px;background:var(--ink);color:var(--deep)}
 #panel{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:520px;max-height:80%;overflow:auto;background:var(--deep);border-radius:24px 24px 0 0;padding:18px 20px 24px;display:grid;gap:12px;z-index:2}
@@ -40,7 +39,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <div id="hud" hidden><b id="time"></b><span id="zone"></span><span id="edge"></span><span id="alive"></span></div>
 <button id="stats" hidden></button>
 <div id="msg" role="status"></div>
-<div id="bar" hidden><button id="found" style="background:var(--hot);color:#2a0700">J’ai touché quelqu’un</button><div id="slide" hidden><button id="knob" aria-label="Glisser pour déverrouiller">→</button><span>Glisse pour déverrouiller</span></div><div><button id="zm" class="z" aria-label="Dézoomer">−</button><button id="zp" class="z" aria-label="Zoomer">+</button><button id="vme">Moi</button><button id="vzone">Zone</button><button id="quit">Quitter</button></div></div>
+<div id="bar" hidden><button id="found" style="background:var(--hot);color:#2a0700">J’ai touché quelqu’un</button><div><button id="zm" class="z" aria-label="Dézoomer">−</button><button id="zp" class="z" aria-label="Zoomer">+</button><button id="vme">Moi</button><button id="vzone">Zone</button><button id="quit">Quitter</button></div></div>
 <section id="panel" hidden><h1 id="pt"></h1><p id="ph"></p><div class="list" id="pl"></div><button class="go" id="pc">Fermer</button></section>
 <main id="sheet">
 <p id="err" role="alert"></p>
@@ -57,7 +56,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <p id="sum"></p>
 <button class="go" id="start">Lancer</button></div>
 <p>Pendant la partie, les joueurs du salon reçoivent le cercle des cachés, puis leur position exacte à la fin.</p>
-<p>Si tu te caches : garde l’écran allumé et cette page ouverte, même en poche. L’écran tactile se verrouille tout seul.</p>
+<p>Si tu te caches : garde l’écran allumé et cette page ouverte, même en poche. La carte ne bouge pas si l’écran est touché.</p>
 <p>Traverse en regardant la route, pas l’écran. N’entre pas dans les lieux privés.</p>
 <button id="leave">Quitter le salon</button></section>
 <section id="endv" hidden><h1 id="et"></h1><p id="es"></p><div class="list" id="res"></div><button class="go" id="again">Retour au salon</button></section>
@@ -125,8 +124,8 @@ async function connect(code,onMsg){
 
 /* État. Un caché envoie un cercle décalé au hasard, jamais sa position, sauf aux derniers paliers. */
 let S=null,peers=new Map(),pos=null,watch=null,lock=null,circ=null,flash=0,news='',newsTill=0,panel=false,arming='',outAt=0,outMs=0,lastTick=0,stage=-1,audio=null,view={lat:48.8566,lon:2.3522,z:13},auto=true;
-let follow=false,openTill=0;
-const hider=()=>phase()==='play'&&!isSeek(S.id),locked=()=>hider()&&S.st==='ok'&&Date.now()>openTill;
+let follow=false;
+const hider=()=>phase()==='play'&&!isSeek(S.id);
 const codeOf=()=>/^#[\w-]{16,40}$/.test(location.hash)?location.hash.slice(1):null;
 const save=()=>S&&store('ccz:'+S.code,{id:S.id,host:S.host,g:S.g,st:S.st,gn:S.gn,seen:S.seen,sk:S.sk,dead:S.dead,info:S.info,tags:S.tags});
 const okG=x=>x&&num(x.n)&&num(x.lat)&&Math.abs(x.lat)<85&&num(x.lon)&&Math.abs(x.lon)<=180&&x.R>=500&&x.R<=5000&&x.every>=120&&x.every<=600&&x.hide>=120&&x.hide<=900&&num(x.start)&&num(x.seed)&&Array.isArray(x.ps)&&x.ps.length<=60&&x.ps.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&typeof p[1]==='string');
@@ -153,7 +152,7 @@ const fate=id=>{const st=status(id),[t,by]=S.info[id]||[],at=num(t)&&t>0?' à '+
   return st==='ok'?(isSeek(id)?'Chercheur':'Caché'):st==='found'?`Touché${by?' par '+by:''}${at}`:st==='out'?'Hors zone'+at:'Parti'+at};
 const isSeek=id=>!!S.g.ps.find(p=>p[0]===id)?.[2];
 const inGame=id=>!!S.g&&S.g.ps.some(p=>p[0]===id);
-function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};news='';panel=false;outAt=outMs=0;stage=-1;circ=null;auto=true;openTill=0;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
+function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};news='';panel=false;outAt=outMs=0;stage=-1;circ=null;auto=true;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
 const T=()=>(Date.now()-S.g.start)/1000-S.g.hide;
 const status=id=>{if(id!==S.id&&S.dead[id])return S.dead[id];const p=id===S.id?S:peers.get(id);return p&&p.gn===S.g.n?p.st:'ok'};
 function result(){if(!S.g)return null;const a=s=>S.g.ps.filter(p=>!!p[2]===s&&status(p[0])==='ok');const hid=a(false).length,sk=a(true).length;
@@ -259,7 +258,7 @@ function render(){
   if(ph!==shown){shown=ph;$('home').hidden=ph!=='home';$('lobby').hidden=ph!=='lobby';$('endv').hidden=ph!=='end';$('sheet').hidden=ph==='play';$('hud').hidden=$('bar').hidden=ph!=='play';
     if(ph!=='play'){set('msg','');$('msg').className='';lock?.release?.();lock=null}
     if(ph==='lobby'&&pos){auto=true;fit(pos.lat,pos.lon,+$('rad').value*1.1)}sig=''}
-  if(ph==='play'){const k=locked();$('slide').hidden=!k;$('quit').hidden=k;$('found').hidden=S.st!=='ok'||!isSeek(S.id)||T()<0;
+  if(ph==='play'){$('found').hidden=S.st!=='ok'||!isSeek(S.id)||T()<0;
     const H=S.g.ps.filter(p=>!p[2]),n=H.filter(p=>status(p[0])==='ok').length;set('stats',`Joueurs ${n}/${H.length}`);
     if(panel){const can=isSeek(S.id)&&S.st==='ok'&&T()>=0;set('pt',`${n} caché${n>1?'s':''} sur ${H.length} en jeu`);set('ph',can?'Tu dois avoir touché la personne en vrai. Choisis son nom.':'Mis à jour en direct.');$('ph').hidden=false;
       list('pl',[...S.g.ps].sort((a,b)=>a[2]-b[2]||(status(a[0])!=='ok')-(status(b[0])!=='ok')).map(p=>{const id=p[0],ok=status(id)==='ok',tag=can&&ok&&!p[2];
@@ -302,11 +301,6 @@ const toggle=v=>{panel=v;sig='';arming='';render()};
 $('found').onclick=()=>toggle(true);$('stats').onclick=()=>toggle(!panel);$('pc').onclick=()=>toggle(false);
 twice('quit','Quitter',out);$('leave').onclick=out;
 $('again').onclick=()=>{S.seen=S.g.n;save();render()};
-/* Verrou anti-poche : il faut tirer la poignée d'un bout à l'autre. Il se remet seul après 10 s. */
-{let x0=null;const k=$('knob'),room=()=>$('slide').clientWidth-k.offsetWidth-8,back=()=>{x0=null;k.style.transform=''},open=()=>{openTill=Date.now()+10000;back();render()};
-  k.onpointerdown=e=>{x0=e.clientX;k.setPointerCapture(e.pointerId)};
-  k.onpointermove=e=>{if(x0===null)return;const d=Math.max(0,Math.min(room(),e.clientX-x0));k.style.transform=`translateX(${d}px)`;if(d>=room()*.96)open()};
-  k.onpointerup=k.onpointercancel=back;k.onkeydown=e=>{if(e.key==='Enter')open()}}
 addEventListener('contextmenu',e=>e.preventDefault());
 /* Retour arrière et fermeture : bloqués ou confirmés pendant la partie, dans la limite de ce que permet le navigateur. */
 addEventListener('popstate',()=>{if(phase()==='play')history.pushState(null,'',location.href)});
