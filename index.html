@@ -66,8 +66,8 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2,EARTH=40075016.686;
 const BACK=30; /* secondes pour revenir dans la zone */
-/* Relais publics gratuits. Tout message est chiffré avec la clé du lien. Les deux servent en parallèle, au cas où l'un tombe. */
-const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+/* Relais publics gratuits. Tout message est chiffré avec la clé du lien. Tous servent en parallèle, au cas où l'un tombe. */
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
 const set=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t};
 const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const num=Number.isFinite;
