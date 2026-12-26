@@ -47,7 +47,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <section id="panel" hidden><h1 id="pt"></h1><p id="ph"></p><div class="list" id="pl"></div><div class="pics" id="pp"></div><button class="go" id="pc">Fermer</button></section>
 <main id="sheet">
 <p id="err" role="alert"></p>
-<section id="home"><h1 id="ht">Cache-cache zone</h1><p>En vrai, dans la ville. Reste dans la zone, elle rétrécit. Un cercle te signale aux chercheurs, et il rétrécit aussi.</p>
+<section id="home"><h1 id="ht">Cache-cache zone</h1><p>En vrai, dans la ville. Reste dans la zone, elle rétrécit. Un cercle te signale aux chercheurs, et il rétrécit aussi. Chaque minute, les cachés voient le chercheur pendant 5 secondes.</p>
 <label>Ton prénom <input type="text" id="name" maxlength="16" autocomplete="given-name"></label>
 <button class="go" id="enter">Créer une partie</button></section>
 <section id="lobby" hidden><h1 id="lt">Salon</h1>
@@ -61,7 +61,7 @@ input[type=text]{width:100%;font:500 17px Rubik,system-ui;padding:12px;border-ra
 <p id="sum"></p>
 <button class="go" id="start">Lancer</button></div>
 <p>Celui qui a le plus de points à la fin gagne. Cachés : fais tes missions. Chercheurs : touchez vite, chaque prise vaut moitié moins dans le dernier quart de la partie.</p>
-<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, les photos de mission, et la position des chercheurs en temps réel, que les cachés voient sur leur carte. Les chercheurs voient les photos 30 secondes après les autres. Évite les visages d’inconnus et les plaques.</p>
+<p>Pendant la partie, les téléphones du salon reçoivent le cercle des cachés puis leur position exacte, les photos de mission, et la position des chercheurs, que les cachés voient sur leur carte 5 secondes par minute. Les chercheurs voient les photos 30 secondes après les autres. Évite les visages d’inconnus et les plaques.</p>
 <p>Si tu te caches : garde l’écran allumé et cette page ouverte, même en poche. La carte ne bouge pas si l’écran est touché.</p>
 <p>Traverse en regardant la route, pas l’écran. N’entre pas dans les lieux privés.</p>
 <button id="leave">Quitter le salon</button></section>
@@ -215,7 +215,7 @@ function missionUI(t){
   const c=S.cur,on=hider()&&S.st==='ok'&&t>=0&&c&&c.n===S.g.n;$('mis').hidden=!on;if(!on)return;
   const next=(c.s+1)*PER(),end=c.s*PER()+LIM(),ok=isDone(c.s),live=!ok&&t<=end,wait=c.s<3?`Prochaine mission dans ${clock(next-t)}.`:'C’était la dernière mission.';
   set('mt',ok?'Mission réussie':live?`${title(S.id,c.s,c.k)} : ${MIS[c.k].p} points`:'Mission ratée');
-  let i=wait;if(live){const near=nearSeek();i='Encore '+clock(end-t);if([0,3,4].includes(c.k))i+=near<Infinity?`. Chercheur le plus proche : ${near<100?'moins de 100':'environ '+Math.round(near/100)*100} m`:'. Position des chercheurs inconnue';
+  let i=wait;if(live){const near=nearSeek();i='Encore '+clock(end-t);if([0,3,4].includes(c.k))i+=!spotted(t)?`. Chercheur visible dans ${clock(nextSpot(t))}`:near<Infinity?`. Chercheur le plus proche : ${near<100?'moins de 100':'environ '+Math.round(near/100)*100} m`:'. Position des chercheurs inconnue';
     if(c.k===5&&pos){const d=rel(pos,{lat:c.la,lon:c.lo});i+=`. ${Math.round(Math.hypot(d.x,d.y))} m sur ${c.d} m`}
     if(c.k===1&&pos){const d=rel(pos,{lat:c.la,lon:c.lo});i+=`. Point à ${dist(Math.hypot(d.x,d.y))}. S’il est inaccessible, laisse tomber`}}
   set('mi',i+(live?'.':''));$('mb').hidden=!(live&&MIS[c.k].ph);$('mc').hidden=!(live&&!c.sw&&end-t>120);
@@ -230,7 +230,7 @@ const fate=id=>{const st=status(id),[t,by]=S.info[id]||[],at=num(t)&&t>0?' à '+
   return st==='ok'?(isSeek(id)?'Chercheur':'Caché'):st==='found'?`Touché${by?' par '+by:''}${at}`:st==='out'?'Hors zone'+at:'Parti'+at};
 const isSeek=id=>!!S.g.ps.find(p=>p[0]===id)?.[2];
 const inGame=id=>!!S.g&&S.g.ps.some(p=>p[0]===id);
-function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};S.ms=[];S.cur=null;S.rj=[];S.oth={};pics.clear();news='';panel=false;outAt=outMs=0;stage=-1;circ=null;track.clear();auto=true;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
+function adopt(){S.gn=S.g.n;S.st='ok';S.dead={};S.info={};S.tags={};S.ms=[];S.cur=null;S.rj=[];S.oth={};pics.clear();news='';panel=false;outAt=outMs=0;stage=-1;circ=null;track.clear();spotAt=-1;auto=true;if(inGame(S.id))history.pushState(null,'',location.href);save();send();if(inGame(S.id)){navigator.vibrate?.([200,100,200]);wake()}}
 const T=()=>(Date.now()-S.g.start)/1000-S.g.hide;
 const status=id=>{if(id!==S.id&&S.dead[id])return S.dead[id];const p=id===S.id?S:peers.get(id);return p&&p.gn===S.g.n?p.st:'ok'};
 function result(){if(!S.g)return null;const a=s=>S.g.ps.filter(p=>!!p[2]===s&&status(p[0])==='ok');const hid=a(false).length,sk=a(true).length;
@@ -284,12 +284,13 @@ function vectorMap(){
   catch(e){console.warn('carte',e);gl=null;glOK=false}}
 {const c=document.createElement('link'),j=document.createElement('script'),B='https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl';
   c.rel='stylesheet';c.href=B+'.css';j.src=B+'.js';j.onload=vectorMap;document.head.append(c,j)}
-/* Position des chercheurs vue par les cachés, avec la tendance sur 10 s environ. */
-const track=new Map();
+/* Les cachés voient les chercheurs 5 s au début de chaque minute de recherche. Tendance : comparée au repérage précédent. */
+const SEEN=5,EVERY=60,spotted=t=>t>=0&&t%EVERY<SEEN,nextSpot=t=>t<0?-t:EVERY-t%EVERY;
+const track=new Map();let spotAt=-1;
 function seekers(){const now=Date.now();return S.g.ps.filter(p=>p[2]&&status(p[0])==='ok').map(p=>({p,q:peers.get(p[0])})).filter(o=>o.q?.p&&o.q.gn===S.g.n&&now-o.q.at<60000).map(({p,q})=>{
   const r=pos?rel(pos,{lat:q.p[0],lon:q.p[1]}):null,d=r?Math.hypot(r.x,r.y):Infinity;let k=track.get(p[0]);
-  if(!k)track.set(p[0],k={d,t:now,dir:'',hot:false});
-  if(now-k.t>9000){k.dir=d<k.d-12?', se rapproche':d>k.d+12?', s’éloigne':'';k.d=d;k.t=now}
+  if(!k)track.set(p[0],k={dir:'',hot:-1});
+  const w=Math.floor(T()/EVERY);if(k.w!==w){k.old=k.d;k.w=w}k.d=d;k.dir=k.old===undefined||k.old===Infinity?'':d<k.old-15?', se rapproche':d>k.old+15?', s’éloigne':'';
   return{name:p[1],la:q.p[0],lo:q.p[1],d,k,lost:now-q.at>20000}}).sort((a,b)=>a.d-b.d)}
 function draw(){
   const sc=256*2**view.z,c=proj(view.lat,view.lon),cx=W/2,cy=midY();
@@ -318,7 +319,7 @@ function draw(){
     g.fillStyle='#ffd93b66';g.strokeStyle='#1c2406';g.lineWidth=3;g.beginPath();g.arc(X,Y,Math.max(12,50*k),0,TAU);g.fill();g.stroke();g.fillStyle='#ffd93b';g.beginPath();g.arc(X,Y,8,0,TAU);g.fill();g.stroke()}
   if(pos){const o=proj(pos.lat,pos.lon),X=(o[0]-c[0])*sc+cx,Y=(o[1]-c[1])*sc+cy,d=(r,f)=>{g.fillStyle=f;g.beginPath();g.arc(X,Y,r,0,TAU);g.fill()};
     d(pos.acc*sc/mpu(pos.lat),'#1a73e82e');g.shadowColor='#0006';g.shadowBlur=6;d(11,'#fff');g.shadowBlur=0;d(8,'#1a73e8')}
-  if(ph==='play'&&hider())for(const o of seekers()){const q=proj(o.la,o.lo),X=(q[0]-c[0])*sc+cx,Y=(q[1]-c[1])*sc+cy,t=o.name+(o.lost?' (signal perdu)':'');
+  if(ph==='play'&&hider()&&spotted(T()))for(const o of seekers()){const q=proj(o.la,o.lo),X=(q[0]-c[0])*sc+cx,Y=(q[1]-c[1])*sc+cy,t=o.name+(o.lost?' (signal perdu)':'');
     g.globalAlpha=o.lost?.55:1;g.shadowColor='#0006';g.shadowBlur=6;g.fillStyle='#fff';g.beginPath();g.arc(X,Y,13,0,TAU);g.fill();g.shadowBlur=0;g.fillStyle='#ea4335';g.beginPath();g.arc(X,Y,10,0,TAU);g.fill();
     g.font='800 14px Rubik,system-ui,sans-serif';g.textAlign='center';const w=g.measureText(t).width+14,lx=Math.max(w/2+4,Math.min(W-w/2-4,X));g.fillStyle='#b3261e';g.fillRect(lx-w/2,Y-40,w,23);g.fillStyle='#fff';g.fillText(t,lx,Y-24);g.globalAlpha=1}
 }
@@ -368,8 +369,10 @@ function tick(){
     const n=S.g.ps.filter(q=>!q[2]&&status(q[0])==='ok').length;set('alive',`${n} caché${n>1?'s':''} en jeu, toi : ${score(S.id)} points`+(net&&!net.up.size?', connexion perdue':''));
     set('msg',msg);$('msg').className=bad?'bad':'';
     if(t>=total(S.g)&&S.st==='ok'&&outAt){down(S.id,'out',Math.min(t,total(S.g)))}
-    {const L=!seek?seekers():[],o=L[0];set('sk',seek?'':!o?'Chercheur : position inconnue':o.d===Infinity?'':`${o.name} (chercheur) à ${dist(o.d)}${o.lost?', signal perdu':o.k.dir}`);$('sk').className=o&&o.d<150&&!o.lost?'near':'';
-      if(S.st==='ok')for(const x of L){if(x.d<100&&!x.k.hot&&!x.lost&&t>=0){x.k.hot=true;news=`${x.name} est à moins de 100 m !`;newsTill=now+6000;navigator.vibrate?.([400,150,400])}else if(x.d>150)x.k.hot=false}}
+    {const on=!seek&&spotted(t),L=on?seekers():[],o=L[0];
+      set('sk',seek?'':!on?`Chercheur visible dans ${clock(nextSpot(t))}`:!o?'Chercheur : position inconnue':o.d===Infinity?'':`${o.name} (chercheur) à ${dist(o.d)}${o.lost?', signal perdu':o.k.dir}`);$('sk').className=on?'near':'';
+      if(on&&S.st==='ok'){const w=Math.floor(t/EVERY);if(spotAt!==w){spotAt=w;navigator.vibrate?.(150)}
+        for(const x of L)if(x.d<100&&x.k.hot!==w&&!x.lost){x.k.hot=w;news=`${x.name} est à moins de 100 m !`;newsTill=now+6000;navigator.vibrate?.([400,150,400])}}}
     missionUI(t);tellPics(t);
     if(auto)fit(S.g.lat,S.g.lon,a.r*1.05,a.x,a.y);else if(follow&&pos){view.lat=pos.lat;view.lon=pos.lon}
   }
